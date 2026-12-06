@@ -1,46 +1,62 @@
-<!DOCTYPE html>
+
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SciAstra Notes Downloader</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prometheus Notes</title>
+  <link rel="stylesheet" href="../lib/theme.css">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <div class="header">
-    <h1>SciAstra Notes</h1>
-    <button id="scan-btn" class="primary-btn">
-      <svg class="icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-        <path d="M12 2v4a2 2 0 0 0 2 2h4l-6-6Zm2 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm4.3 8.7-2.9-2.9A5.96 5.96 0 0 0 16 12a6 6 0 1 0-6 6 5.96 5.96 0 0 0 3.8-1.3l2.9 2.9a1 1 0 0 0 1.4-1.4l.2.2Z"/>
-      </svg>
-      Scan Pages
-    </button>
-  </div>
-  
-  <div class="actions">
-    <button id="download-all-btn" class="secondary-btn" disabled>
-      <svg class="icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-        <path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 4v-2h14v2H5z"/>
-      </svg>
-      Download All
-    </button>
-    <button id="clear-btn" class="danger-btn">
-      <svg class="icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-        <path d="M19 6h-4V5a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v1H5v2h1v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8h1V6zm-8-1h2v1h-2V5zm4 15H9V8h6v12zM10 10h1v8h-1zm2 0h1v8h-1z"/>
-      </svg>
-      Clear
-    </button>
-  </div>
-  
-  <div class="status-container">
-    <span id="status-text">Waiting for documents...</span>
-    <span id="count-badge" class="badge">0</span>
-  </div>
+  <header class="header">
+    <h1 class="brand"><span class="brand-mark"><img src="../icons/prometheus.png" alt=""></span>Prometheus Notes</h1>
+    <div class="header-actions">
+      <button id="theme-toggle" class="icon-button ghost" type="button" role="switch" aria-label="Dark theme" aria-checked="false"></button>
+      <button id="settings-toggle" class="icon-button ghost" type="button" aria-label="Settings" title="Settings" aria-expanded="false" aria-controls="settings"></button>
+    </div>
+  </header>
 
-  <ul id="url-list">
-    <!-- List items will be injected here via JS -->
-  </ul>
+  <section id="settings" class="settings" aria-label="Settings" hidden>
+    <label class="setting"><span>Show all files</span><input type="checkbox" data-setting="showAll" role="switch"></label>
+    <label class="setting"><span>Download with original name</span><input type="checkbox" data-setting="originalNames" role="switch"></label>
+    <label class="setting"><span>Naming style</span>
+      <select data-setting="namingStyle">
+        <option value="Lecture">Lecture 1.pdf</option>
+        <option value="Notes">Notes 1.pdf</option>
+      </select>
+    </label>
+    <label class="setting"><span>A4 layout</span>
+      <select data-setting="slidesPerSheet">
+        <option value="2">2 slides per sheet</option>
+        <option value="3">3 slides per sheet</option>
+      </select>
+    </label>
+  </section>
 
-  <script src="popup.js"></script>
+  <main>
+    <div class="actions">
+      <button type="button" class="button primary" id="scan-btn">Scan Pages</button>
+      <button type="button" class="button" id="download-all-btn" disabled>Download All</button>
+    </div>
+    <div class="results-bar">
+      <span id="count" class="results-count" aria-live="polite">0 PDFs</span>
+      <span id="status" class="status" role="status"></span>
+    </div>
+    <div id="empty" class="empty">
+      <span id="empty-icon" class="empty-icon" aria-hidden="true"></span>
+      <p id="empty-text">Open a SciAstra notes page to scan.</p>
+      <button type="button" class="button" id="local-btn" hidden>Open local PDF</button>
+    </div>
+    <button type="button" class="button image-action" id="image-action" hidden></button>
+    <ul id="files" class="file-list" aria-label="Scanned files"></ul>
+  </main>
+
+  <div id="download-menu" class="menu" role="menu" aria-label="Download choices" hidden>
+    <button type="button" role="menuitem" data-download="original">Original file</button>
+    <button type="button" role="menuitem" data-download="compress">Compressed PDF</button>
+    <button type="button" role="menuitem" data-download="print">Print-ready A4</button>
+  </div>
+  <script type="module" src="popup.js"></script>
 </body>
 </html>

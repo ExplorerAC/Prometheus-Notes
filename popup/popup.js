@@ -1,257 +1,306 @@
-document.addEventListener('DOMContentLoaded', async () => {
-  const urlListEl = document.getElementById('url-list');
-  const statusText = document.getElementById('status-text');
-  const countBadge = document.getElementById('count-badge');
-  const downloadAllBtn = document.getElementById('download-all-btn');
-  const clearBtn = document.getElementById('clear-btn');
-  const scanBtn = document.getElementById('scan-btn');
 
-  let currentTabId = null;
-  let capturedItems = [];
-  let scanning = false;
-  let scanStartedAt = 0;
+import {
+  DEFAULT_SETTINGS, SETTINGS_KEY, TAB_PREFIX, applyTheme, currentTheme, displayName,
+  isSourceTab, printUnavailable, readSettings
+} from '../lib/notes.js';
+import { icon, iconButton, labelButton } from '../lib/icons.js';
 
-  const scanKey = () => `scan_${currentTabId}`;
+const find = id => document.getElementById(id);
+const themeButton = find('theme-toggle');
+const settingsButton = find('settings-toggle');
+const settingsPanel = find('settings');
+const scanButton = find('scan-btn');
+const downloadAll = find('download-all-btn');
+const list = find('files');
+const menu = find('download-menu');
+const printChoice = menu.querySelector('[data-download="print"]');
+const imageAction = find('image-action');
+const inputs = [...settingsPanel.querySelectorAll('[data-setting]')];
+const rowById = new Map();
 
-  const icons = {
-    eye: '<svg class="icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 10.5a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>',
-    download: '<svg class="icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>'
-  };
+let settings = { ...DEFAULT_SETTINGS };
+let state = { items: [], scan: {} };
+let tab;
+let visible = [];
+let images = [];
+let selection = null;
+let notice = '';
+let busy = false;
 
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab) return;
+settingsButton.innerHTML = icon('settings');
+scanButton.insertAdjacentHTML('afterbegin', icon('scan'));
+downloadAll.insertAdjacentHTML('afterbegin', icon('download'));
+find('empty-icon').innerHTML = icon('paper');
 
-  currentTabId = tab.id;
-  let isSciAstra = false;
-  try {
-    isSciAstra = new URL(tab.url || '').hostname === 'app.sciastra.com' ||
-      new URL(tab.url || '').hostname.endsWith('.app.sciastra.com');
-  } catch {}
+async function send(action, extra = {}) {
+  const response = await chrome.runtime.sendMessage({ action, tabId: tab.id, ...extra });
+  if (!response?.ok) throw new Error(response?.error || 'The extension could not complete the request.');
+  return response.value;
+}
 
-  if (!isSciAstra) {
-    statusText.textContent = 'Navigate to app.sciastra.com';
-    scanBtn.disabled = true;
+function showNotice(text, error = false) {
+  notice = text;
+  find('status').textContent = text;
+  find('status').dataset.error = String(error);
+}
+
+function syncSettings() {
+  applyTheme(settings);
+  const dark = currentTheme(settings) === 'dark';
+  themeButton.innerHTML = icon(dark ? 'moon' : 'sun');
+  themeButton.setAttribute('aria-checked', String(dark));
+  themeButton.title = dark ? 'Switch to light theme' : 'Switch to dark theme';
+  for (const field of inputs) {
+    const value = settings[field.dataset.setting];
+    if (field.type === 'checkbox') field.checked = value;
+    else field.value = String(value);
+  }
+}
+
+async function setPreference(key, value) {
+  settings = { ...settings, [key]: value };
+  syncSettings();
+  render();
+  await chrome.storage.local.set({ [SETTINGS_KEY]: settings });
+}
+
+function reportError(error) {
+  showNotice(error.message, true);
+}
+
+themeButton.addEventListener('click', () => {
+  void setPreference('theme', currentTheme(settings) === 'dark' ? 'light' : 'dark').catch(reportError);
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncSettings);
+settingsButton.addEventListener('click', () => {
+  closeMenu();
+  settingsPanel.hidden = !settingsPanel.hidden;
+  settingsButton.setAttribute('aria-expanded', String(!settingsPanel.hidden));
+});
+for (const field of inputs) {
+  field.addEventListener('change', () => {
+    const key = field.dataset.setting;
+    const value = field.type === 'checkbox' ? field.checked :
+      key === 'slidesPerSheet' ? Number(field.value) : field.value;
+    void setPreference(key, value).catch(reportError);
+  });
+}
+
+function closeMenu(restoreFocus = false) {
+  if (selection) {
+    selection.anchor.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) selection.anchor.focus();
+  }
+  selection = null;
+  menu.hidden = true;
+}
+
+function syncMenu() {
+  if (!selection) return;
+  const item = visible.find(entry => entry.id === selection.id);
+  if (!item) {
+    closeMenu();
     return;
   }
+  const reason = printUnavailable(item);
+  printChoice.disabled = Boolean(reason);
+  printChoice.title = reason || 'Print-ready A4';
+  const box = selection.anchor.getBoundingClientRect();
+  menu.style.left = Math.max(6, Math.min(innerWidth - menu.offsetWidth - 6, box.right - menu.offsetWidth)) + 'px';
+  const top = box.bottom + menu.offsetHeight + 8 <= innerHeight ? box.bottom + 3 : box.top - menu.offsetHeight - 3;
+  menu.style.top = Math.max(5, top) + 'px';
+}
 
-  await loadItems();
-  await loadScanState();
-
-  async function loadScanState() {
-    if (currentTabId == null) return;
-    try {
-      const result = await chrome.storage.local.get([scanKey()]);
-      const state = result[scanKey()] || {};
-      scanning = Boolean(state.running);
-      scanStartedAt = state.startedAt || 0;
-      scanBtn.disabled = scanning;
-      if (scanning) {
-        statusText.textContent = capturedItems.length
-          ? `Scanning… ${capturedItems.length} found`
-          : 'Scanning…';
-      } else if (state.completedAt) {
-        statusText.textContent = capturedItems.length ? 'Documents found' : 'Scan complete — no documents found';
-      }
-      renderList();
-    } catch {}
+function openMenu(id, anchor) {
+  if (selection?.id === id) {
+    closeMenu(true);
+    return;
   }
+  closeMenu();
+  selection = { id, anchor };
+  anchor.setAttribute('aria-expanded', 'true');
+  menu.hidden = false;
+  syncMenu();
+  menu.querySelector('button').focus();
+}
 
-  function normalizeItem(raw) {
-    if (typeof raw === 'string') {
-      return { url: raw, type: 'unknown', contentType: '', filename: '', source: 'legacy' };
-    }
-    return {
-      url: raw?.url || '',
-      type: raw?.type || 'unknown',
-      contentType: raw?.contentType || '',
-      filename: raw?.filename || '',
-      source: raw?.source || 'unknown',
-      capturedAt: raw?.capturedAt || Date.now()
-    };
-  }
+function openViewer(ids, mode) {
+  return send('OPEN_VIEWER', { ids, mode });
+}
 
-  function extensionFromMime(mime) {
-    const value = String(mime || '').split(';')[0].trim().toLowerCase();
-    const map = {
-      'application/pdf': '.pdf',
-      'image/jpeg': '.jpg',
-      'image/jpg': '.jpg',
-      'image/png': '.png',
-      'image/webp': '.webp',
-      'image/gif': '.gif',
-      'image/bmp': '.bmp',
-      'image/avif': '.avif',
-      'image/tiff': '.tiff'
-    };
-    return map[value] || '';
-  }
+function createRow(id) {
+  const node = document.createElement('li');
+  node.className = 'file';
+  const name = document.createElement('button');
+  name.type = 'button';
+  name.className = 'file-name';
+  const text = document.createElement('span');
+  name.append(text);
+  name.addEventListener('click', () => { void openViewer([id], 'document').catch(reportError); });
 
-  function filenameFor(item, index) {
-    const supplied = String(item.filename || '').trim();
-    if (supplied && !supplied.includes('/') && supplied.length < 180) return supplied;
-
-    try {
-      const u = new URL(item.url);
-      const pathName = decodeURIComponent(u.pathname.split('/').pop() || '');
-      if (pathName && pathName.length <= 100 && /\.[a-z0-9]{2,6}$/i.test(pathName)) return pathName;
-    } catch {}
-
-    const ext = extensionFromMime(item.contentType) || (
-      /\.pdf(?:$|[?#])/i.test(item.url) ? '.pdf' :
-      /\.(?:jpe?g)(?:$|[?#])/i.test(item.url) ? '.jpg' :
-      /\.png(?:$|[?#])/i.test(item.url) ? '.png' :
-      /\.webp(?:$|[?#])/i.test(item.url) ? '.webp' : ''
-    );
-
-    const kind = (item.contentType || '').includes('pdf') ? 'PDF' : 'Page';
-    return `SciAstra_${kind}_${String(index + 1).padStart(3, '0')}${ext}`;
-  }
-
-  function shortName(item, index) {
-    const filename = filenameFor(item, index);
-    if (filename.length <= 34) return filename;
-    return `${filename.slice(0, 28)}…${filename.slice(-6)}`;
-  }
-
-  function renderList() {
-    urlListEl.innerHTML = '';
-    countBadge.textContent = capturedItems.length;
-
-    if (!capturedItems.length) {
-      statusText.textContent = scanning ? 'Scanning…' : 'Waiting for documents...';
-      downloadAllBtn.disabled = true;
-      return;
-    }
-
-    statusText.textContent = scanning ? `Scanning… ${capturedItems.length} found` : 'Documents found';
-    downloadAllBtn.disabled = false;
-
-    capturedItems.forEach((rawItem, index) => {
-      const item = normalizeItem(rawItem);
-      const li = document.createElement('li');
-
-      const span = document.createElement('span');
-      span.className = 'url-text';
-      span.textContent = shortName(item, index);
-      span.title = `${item.url}\n${item.contentType || item.type || 'unknown type'}`;
-
-      const actionsDiv = document.createElement('div');
-      actionsDiv.className = 'item-actions';
-
-      const viewBtn = document.createElement('button');
-      viewBtn.className = 'icon-btn view-btn';
-      viewBtn.title = 'View Document';
-      viewBtn.innerHTML = icons.eye;
-      viewBtn.onclick = () => chrome.tabs.create({ url: item.url });
-
-      const dlBtn = document.createElement('button');
-      dlBtn.className = 'icon-btn download-btn';
-      dlBtn.title = 'Download';
-      dlBtn.innerHTML = icons.download;
-      dlBtn.onclick = () => downloadFile(item, index);
-
-      actionsDiv.appendChild(viewBtn);
-      actionsDiv.appendChild(dlBtn);
-      li.appendChild(span);
-      li.appendChild(actionsDiv);
-      urlListEl.appendChild(li);
-    });
-  }
-
-  async function loadItems() {
-    if (currentTabId == null) return;
-    const key = `urls_${currentTabId}`;
-    const result = await chrome.storage.local.get([key]);
-    const raw = Array.isArray(result[key]) ? result[key] : [];
-    capturedItems = raw.map(normalizeItem).filter(item => item.url);
-    renderList();
-  }
-
-  function downloadFile(item, index) {
-    const filename = filenameFor(item, index);
-    chrome.downloads.download({
-      url: item.url,
-      filename: `SciAstra Notes/${filename}`,
-      saveAs: false,
-      conflictAction: 'uniquify'
-    }, downloadId => {
-      if (chrome.runtime.lastError) {
-        // Some protected resources can reject a background download. Fall back
-        // to opening the URL, which lets the browser use its authenticated tab.
-        statusText.textContent = 'Download blocked — opening resource…';
-        chrome.tabs.create({ url: item.url });
-      }
-    });
-  }
-
-  const refreshTimer = setInterval(async () => {
-    if (currentTabId == null) return;
-    await loadItems();
-    await loadScanState();
-  }, 1200);
-
-  window.addEventListener('unload', () => clearInterval(refreshTimer));
-
-  chrome.runtime.onMessage.addListener(message => {
-    if (message.action === 'NEW_RESOURCE' && message.tabId === currentTabId && message.item?.url) {
-      const incoming = normalizeItem(message.item);
-      const existingIndex = capturedItems.findIndex(item => normalizeItem(item).url === incoming.url);
-      if (existingIndex === -1) {
-        capturedItems.push(incoming);
-      } else {
-        capturedItems[existingIndex] = { ...normalizeItem(capturedItems[existingIndex]), ...incoming };
-      }
-      renderList();
-    }
-
-    if (message.action === 'SCAN_COMPLETE') {
-      scanning = false;
-      scanBtn.disabled = false;
-      renderList();
-    }
+  const download = iconButton('download', 'Download');
+  download.classList.add('ghost');
+  download.addEventListener('click', () => {
+    const item = visible.find(entry => entry.id === id);
+    if (item?.kind === 'pdf') openMenu(id, download);
+    else void save([id], true).catch(reportError);
   });
 
-  clearBtn.addEventListener('click', async () => {
-    if (currentTabId == null) return;
-    await chrome.storage.local.remove([`urls_${currentTabId}`, `meta_${currentTabId}`]);
-    capturedItems = [];
-    renderList();
-  });
+  const print = iconButton('print', 'Print Ready');
+  print.classList.add('ghost');
+  print.addEventListener('click', () => { void openViewer([id], 'print').catch(reportError); });
 
-  downloadAllBtn.addEventListener('click', () => {
-    if (!capturedItems.length) return;
-    capturedItems.forEach((rawItem, index) => {
-      const item = normalizeItem(rawItem);
-      setTimeout(() => downloadFile(item, index), index * 350);
-    });
-  });
+  node.append(name, download, print);
+  return { node, name, text, download, print, kind: null };
+}
 
-  scanBtn.addEventListener('click', async () => {
-    if (currentTabId == null || scanning) return;
-    scanning = true;
-    scanBtn.disabled = true;
-    statusText.textContent = 'Scanning…';
-    renderList();
+function renderRow(item, position) {
+  let row = rowById.get(item.id);
+  if (!row) {
+    row = createRow(item.id);
+    rowById.set(item.id, row);
+  }
+  const name = displayName(item, settings);
+  row.text.textContent = name;
+  row.name.title = item.originalName || name;
+  if (row.kind !== item.kind) {
+    row.name.querySelector('svg')?.remove();
+    row.name.insertAdjacentHTML('afterbegin', icon(item.kind === 'pdf' ? 'paper' : 'images'));
+    row.kind = item.kind;
+  }
+  labelButton(row.download, 'Download ' + name);
+  if (item.kind === 'pdf') {
+    row.download.setAttribute('aria-haspopup', 'menu');
+    if (selection?.id !== item.id) row.download.setAttribute('aria-expanded', 'false');
+  } else {
+    row.download.removeAttribute('aria-haspopup');
+    row.download.removeAttribute('aria-expanded');
+  }
+  row.print.hidden = item.kind !== 'pdf';
+  const reason = printUnavailable(item);
+  row.print.disabled = Boolean(reason);
+  labelButton(row.print, 'Print Ready for ' + name);
+  if (reason) row.print.title = reason;
 
-    try {
-      await chrome.scripting.executeScript({
-        target: { tabId: currentTabId },
-        files: ['scripts/content.js']
-      });
-    } catch (error) {
-      scanning = false;
-      scanBtn.disabled = false;
-      statusText.textContent = 'Could not start scanner. Refresh the page.';
-      console.error(error);
-      return;
+  const other = list.children[position];
+  if (other !== row.node) list.insertBefore(row.node, other || null);
+}
+
+function render() {
+  const source = isSourceTab(tab?.url);
+  const pdfs = state.items.filter(item => item.kind === 'pdf');
+  images = state.items.filter(item => item.kind === 'image');
+  visible = state.items.filter(item => item.kind === 'pdf' || (settings.showAll && item.kind === 'image'));
+  const imageOnly = !pdfs.length && images.length > 0;
+  const scanning = Boolean(state.scan.running);
+
+  scanButton.disabled = !source || scanning;
+  scanButton.lastChild.textContent = scanning ? 'Scanning…' : 'Scan Pages';
+  downloadAll.disabled = busy || !visible.length;
+  find('count').textContent = settings.showAll
+    ? visible.length + (visible.length === 1 ? ' file' : ' files')
+    : pdfs.length + (pdfs.length === 1 ? ' PDF' : ' PDFs');
+  if (scanning) showNotice('Scanning…');
+  else if (state.scan.error) showNotice(state.scan.error, true);
+  else if (notice === 'Scanning…') showNotice('');
+
+  imageAction.hidden = !imageOnly;
+  if (imageOnly) {
+    imageAction.innerHTML = icon('images') + 'View ' + images.length + ' page ' + (images.length === 1 ? 'image' : 'images');
+  }
+  find('empty').hidden = visible.length > 0 || imageOnly;
+  find('empty-text').textContent = !source ? 'Open a SciAstra notes page to scan.' : scanning
+    ? 'Looking for notes…' : state.scan.completedAt ? 'No PDFs or page images found.' : 'Scan the current notes page.';
+  find('local-btn').hidden = source;
+
+  const shown = new Set(visible.map(item => item.id));
+  for (const [id, row] of rowById) {
+    if (shown.has(id)) continue;
+    row.node.remove();
+    rowById.delete(id);
+  }
+  visible.forEach(renderRow);
+  syncMenu();
+}
+
+async function save(ids, showAll) {
+  busy = true;
+  showNotice('Starting downloads…');
+  render();
+  try {
+    const result = await send('DOWNLOAD_ORIGINALS', { ids, showAll });
+    const count = result.saved;
+    if (!result.total || count < result.total) {
+      showNotice(count + ' of ' + result.total + ' downloads started', true);
+    } else {
+      showNotice(count + (count === 1 ? ' download started' : ' downloads started'));
     }
+  } finally {
+    busy = false;
+    render();
+  }
+}
 
-    // The scan is owned by the page/background, not by this popup.
-    // Chrome may close an action popup when the page receives focus; that is
-    // normal. Results are persisted in chrome.storage.local and will still be
-    // here when the popup is opened again.
-    statusText.textContent = capturedItems.length
-      ? `Scanning… ${capturedItems.length} found`
-      : 'Scanning…';
+scanButton.addEventListener('click', () => {
+  showNotice('');
+  scanButton.disabled = true;
+  void send('START_SCAN').catch(error => {
+    scanButton.disabled = false;
+    reportError(error);
   });
 });
+downloadAll.addEventListener('click', () => { void save(visible.map(item => item.id), settings.showAll).catch(reportError); });
+imageAction.addEventListener('click', () => { void openViewer(images.map(item => item.id), 'images').catch(reportError); });
+find('local-btn').addEventListener('click', () => {
+  void chrome.tabs.create({ url: chrome.runtime.getURL('viewer/viewer.html') }).catch(reportError);
+});
+menu.addEventListener('click', event => {
+  const action = event.target.closest('button')?.dataset.download;
+  if (!action || !selection) return;
+  const { id } = selection;
+  closeMenu(true);
+  const request = action === 'original' ? save([id], false) : openViewer([id], action);
+  void request.catch(reportError);
+});
+menu.addEventListener('keydown', event => {
+  const items = [...menu.querySelectorAll('button:not(:disabled)')];
+  const at = items.indexOf(document.activeElement);
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault();
+    items[(at + items.length + (event.key === 'ArrowDown' ? 1 : -1)) % items.length]?.focus();
+  }
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  if (selection) closeMenu(true);
+  else if (!settingsPanel.hidden) {
+    settingsPanel.hidden = true;
+    settingsButton.setAttribute('aria-expanded', 'false');
+    settingsButton.focus();
+  }
+});
+document.addEventListener('pointerdown', event => {
+  if (selection && !menu.contains(event.target) && !selection.anchor.contains(event.target)) closeMenu();
+});
+list.addEventListener('scroll', syncMenu);
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return;
+  if (changes[SETTINGS_KEY]) {
+    settings = { ...DEFAULT_SETTINGS, ...changes[SETTINGS_KEY].newValue };
+    syncSettings();
+  }
+  const update = changes[TAB_PREFIX + tab?.id];
+  if (update?.newValue) state = update.newValue;
+  if (update || changes[SETTINGS_KEY]) render();
+});
+
+try {
+  [settings, [tab]] = await Promise.all([readSettings(), chrome.tabs.query({ active: true, currentWindow: true })]);
+  syncSettings();
+  if (isSourceTab(tab?.url)) state = await send('READ_TAB');
+  render();
+} catch (error) {
+  reportError(error);
+  render();
+}

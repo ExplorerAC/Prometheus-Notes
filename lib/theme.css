@@ -1,0 +1,153 @@
+:root {
+  color-scheme: light;
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --canvas: #eeebf6;
+  --surface: #fbfaff;
+  --chrome: linear-gradient(124deg, #fcfaff, #f5f2fb 66%, #eef1fc);
+  --panel: linear-gradient(150deg, #fff, #f4f1fb);
+  --desk: radial-gradient(ellipse at 50% -22%, #d8cbf3 0%, transparent 65%),
+    radial-gradient(ellipse at 96% 8%, #dce7fb 0%, transparent 41%);
+  --text: #241b35;
+  --muted: #605773;
+  --line: #ded7eb;
+  --subtle: #eeebf7;
+  --hover: #eee7fa;
+  --accent: #6034af;
+  --accent-wash: #eee4fc;
+  --focus: #7547ca;
+  --error: #a3274e;
+  --control: linear-gradient(155deg, #fff, #f0edf8);
+  --control-hover: linear-gradient(155deg, #faf7ff, #e8dff7);
+  --primary: radial-gradient(ellipse at 84% 175%, #4569b7, transparent 70%),
+    linear-gradient(104deg, #522c97, #5c33a9);
+  --primary-hover: radial-gradient(ellipse at 84% 155%, #4d75c8, transparent 70%),
+    linear-gradient(104deg, #6837b3, #6139a8);
+  --primary-line: #6945ad;
+  --primary-ink: #fff;
+  --primary-shadow: inset 0 1px 0 #ffffff30, 0 3px 9px #6842a82c;
+  --mark-halo: #d9c4fc;
+  --edge-light: inset 0 1px 0 #ffffffd9;
+  --panel-shadow: var(--edge-light), 0 5px 16px #2f204413;
+  --shadow: 0 12px 34px #29174522, 0 2px 6px #29174516;
+  --backdrop: #2319326b;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #101016;
+  --surface: #1d1c25;
+  --chrome: linear-gradient(126deg, #1a1922, #181720 70%, #1a1b28);
+  --panel: radial-gradient(ellipse at 82% -20%, #4a3e6a39, transparent 63%),
+    linear-gradient(150deg, #26252f, #1c1b23);
+  --desk: radial-gradient(ellipse at 50% -24%, #3e2d655f 0%, transparent 65%),
+    radial-gradient(ellipse at 97% 12%, #24456d33 0%, transparent 42%);
+  --text: #f6f3fd;
+  --muted: #b6afc7;
+  --line: #40394f;
+  --subtle: #23212e;
+  --hover: #30283e;
+  --accent: #ceb7ff;
+  --accent-wash: #3b2c55;
+  --focus: #b192ff;
+  --error: #ffadc5;
+  --control: linear-gradient(155deg, #2b2935, #22212b);
+  --control-hover: linear-gradient(155deg, #342e44, #272435);
+  --primary: radial-gradient(ellipse at 80% 164%, #3269a8 0%, transparent 68%),
+    radial-gradient(ellipse at 12% -20%, #67439a 0%, transparent 72%),
+    linear-gradient(112deg, #3a2855, #29273f);
+  --primary-hover: radial-gradient(ellipse at 80% 152%, #397dc0 0%, transparent 72%),
+    radial-gradient(ellipse at 12% -20%, #7651ae 0%, transparent 75%),
+    linear-gradient(112deg, #463260, #312b49);
+  --primary-line: #67538c;
+  --primary-ink: #fff;
+  --primary-shadow: inset 0 1px 0 #e8d3ff34, inset 0 -1px 0 #77adf322, 0 4px 14px #08061166;
+  --mark-halo: #5e3d8d80;
+  --edge-light: inset 0 1px 0 #f6eaff14;
+  --panel-shadow: var(--edge-light), 0 6px 18px #0807114d;
+  --shadow: 0 16px 40px #0007, 0 2px 8px #0504086b;
+  --backdrop: #090810bd;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: var(--text); background: var(--surface); }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.44; }
+:where(button, input, select, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.button, .icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--control);
+  box-shadow: var(--edge-light);
+  font-weight: 620;
+}
+.button { padding: 0 12px; white-space: nowrap; }
+.button svg, .icon-button svg { flex: none; width: 17px; height: 17px; }
+.button:hover:not(:disabled), .icon-button:hover:not(:disabled) { background: var(--control-hover); }
+.button.primary {
+  border-color: var(--primary-line);
+  background: var(--primary);
+  color: var(--primary-ink);
+  box-shadow: var(--primary-shadow);
+}
+.button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+.icon-button { width: 34px; min-height: 34px; padding: 0; }
+.icon-button.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--muted); }
+.icon-button.ghost:hover:not(:disabled), .icon-button[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--accent);
+}
+
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 710; letter-spacing: -0.028em; }
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 37px;
+  height: 37px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 90%, var(--mark-halo), transparent 75%), var(--control);
+  box-shadow: var(--edge-light);
+}
+.brand-mark img { display: block; width: 36px; height: 36px; object-fit: contain; }
+
+.menu {
+  z-index: 5;
+  width: 180px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--panel);
+  box-shadow: var(--edge-light), var(--shadow);
+}
+.menu button {
+  width: 100%;
+  min-height: 34px;
+  border: 0;
+  border-radius: 7px;
+  padding: 0 9px;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+}
+.menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--hover); }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}

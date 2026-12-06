@@ -1,0 +1,104 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prometheus Notes</title>
+  <link rel="icon" href="../icons/prometheus.png">
+  <link rel="stylesheet" href="../lib/theme.css">
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span class="brand-mark"><img src="../icons/prometheus.png" alt=""></span>Prometheus Notes</div>
+    <div class="document-heading">
+      <h1 id="document-name">Open a PDF</h1>
+      <span id="paper-hint" hidden>A4 or Legal paper</span>
+    </div>
+    <div id="file-actions" class="file-actions" hidden>
+      <button id="show-images" class="button" type="button" hidden>Page images</button>
+      <div class="download-actions">
+        <button id="download" class="button" type="button" aria-haspopup="menu" aria-expanded="false">Download</button>
+        <div id="download-menu" class="menu" role="menu" aria-label="Download choices" hidden>
+          <button type="button" role="menuitem" data-download="original">Original file</button>
+          <button type="button" role="menuitem" data-download="compress">Compressed PDF</button>
+          <button type="button" role="menuitem" data-download="print">Print-ready A4</button>
+        </div>
+      </div>
+      <button id="print-ready" class="button primary" type="button">Print Ready</button>
+    </div>
+  </header>
+
+  <div id="toolbar" class="toolbar" hidden>
+    <div id="pager" class="pager">
+      <button id="prev" class="icon-button" type="button" aria-label="Previous page" title="Previous page"></button>
+      <label class="page-label"><span>Page</span><input id="page" type="number" min="1" value="1" aria-label="Page number"></label>
+      <span id="page-total"></span>
+      <button id="next" class="icon-button" type="button" aria-label="Next page" title="Next page"></button>
+    </div>
+    <div id="print-controls" class="print-controls" hidden>
+      <button id="back" class="button" type="button">Viewer</button>
+      <label class="field">A4 layout
+        <select id="layout">
+          <option value="2">2 slides per sheet</option>
+          <option value="3">3 slides per sheet</option>
+        </select>
+      </label>
+      <label class="field">Page range
+        <input id="range" type="text" placeholder="All pages" spellcheck="false" aria-describedby="range-error">
+      </label>
+      <span id="sheet-count" class="sheet-count" role="status"></span>
+    </div>
+    <div class="toolbar-right">
+      <button id="ink-toggle" type="button" class="button ink" title="Invert colours" aria-label="Invert colours" aria-pressed="false">
+        <span>Invert colours</span><span id="ink-state" class="ink-state" aria-hidden="true">Off</span>
+      </button>
+      <div id="print-actions" class="print-actions" hidden>
+        <button id="save-print" class="button primary" type="button" disabled>Save PDF</button>
+        <button id="print" class="button" type="button" disabled>Print</button>
+      </div>
+    </div>
+  </div>
+  <p id="range-error" class="range-error" role="alert" hidden></p>
+
+  <main id="workspace" class="workspace">
+    <section id="empty" class="empty-view">
+      <span id="empty-icon" class="empty-icon" aria-hidden="true"></span>
+      <h2>Open a local PDF</h2>
+      <button id="open-file" class="button primary" type="button">Choose PDF</button>
+      <input id="file-picker" type="file" accept="application/pdf,.pdf" hidden>
+    </section>
+    <div id="document-view" class="document-view" hidden>
+      <div id="page-stage" class="page-stage"></div>
+    </div>
+    <section id="print-view" class="print-view" aria-label="A4 print preview" hidden></section>
+    <section id="gallery" class="gallery" aria-label="Page images" hidden>
+      <div class="gallery-controls">
+        <span id="selection-count" class="sheet-count" role="status"></span>
+        <button id="combine" type="button" class="button primary">Combine images</button>
+      </div>
+      <ol id="images" class="image-grid" aria-label="Image order"></ol>
+    </section>
+    <div id="notice" class="notice" role="status" hidden></div>
+  </main>
+
+  <dialog id="compression" class="compression" aria-labelledby="compression-title">
+    <header class="dialog-header">
+      <h2 id="compression-title">Compressed PDF</h2>
+      <button id="close-compression" class="icon-button ghost" type="button" title="Close compression" aria-label="Close compression"></button>
+    </header>
+    <p id="compression-status" role="status"></p>
+    <dl id="sizes" class="sizes" hidden>
+      <div><dt>Original</dt><dd id="before"></dd></div>
+      <div><dt>Compressed</dt><dd id="after"></dd></div>
+    </dl>
+    <div class="dialog-actions">
+      <button id="cancel-compression" class="button" type="button">Cancel</button>
+      <button id="save-compression" class="button primary" type="button" disabled>Save PDF</button>
+    </div>
+  </dialog>
+  <script src="../vendor/tesseract/tesseract.min.js"></script>
+  <script type="module" src="viewer.js"></script>
+</body>
+</html>

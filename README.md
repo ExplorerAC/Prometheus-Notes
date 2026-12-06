@@ -1,53 +1,26 @@
-# SciAstra Notes Downloader — v2.0.0
+# Prometheus Notes
 
-This build runs the scanner independently of the extension popup. Chrome may close an action popup when the page is interacted with; that no longer cancels the scan or clears captured documents. Captures are persisted in `chrome.storage.local`, and reopening the popup reloads the current results and scan state. The scanner no longer uses a blocking `alert()` when it finishes.
+A Chrome extension for reading, downloading and printing PDFs and page images loaded by the SciAstra notes viewer.
 
-<div align="center">
-  <img src="Downloader.png" alt="SciAstra Notes Downloader Logo" width="128" height="128" />
-  <h1>SciAstra Notes Downloader</h1>
-  <p>A Chrome extension for capturing and downloading document/page resources loaded by the SciAstra web viewer.</p>
-</div>
+## Install in Chrome
 
-## What changed in v2.0.0
+1. Download and extract the ZIP from [the latest GitHub release](https://github.com/ExplorerAC/Prometheus-Notes/releases/latest).
+2. Open **chrome://extensions**, enable **Developer mode**, and choose **Load unpacked**.
+3. Select the extracted folder containing **manifest.json**. If Chrome already points to that folder, choose **Reload** on the extension card.
 
-The original extension identified files mostly by looking for `.pdf`, `.jpg`, `.png`, etc. in the URL. That is fragile because modern document viewers commonly use signed or extensionless URLs.
+To run directly from this repository, select the repository folder in **Load unpacked**.
 
-Version 2.0.0 adds:
+## Use the extension
 
-- **New Logo:** A cool new `Downloader.png` representing the premium aesthetic.
-- Response `Content-Type` detection (`application/pdf`, `image/*`, etc.).
-- Support for extensionless/signed AWS, CloudFront and SciAstra resources.
-- DOM resource discovery (`img`, `iframe`, `embed`, `object`, `source`).
-- Performance resource discovery through `PerformanceResourceTiming`.
-- Lightweight fetch/XHR URL observation.
-- A more robust multi-container lazy-load scanner.
-- Resource metadata and better automatic filenames.
-- Duplicate filtering.
-- More reliable bulk downloads.
-- Backward compatibility with the old string-only session format.
-- **Fresh new pure black dark mode aesthetic for the popup UI.**
+- Open a SciAstra lecture and choose **Scan Pages**. The scan continues when the popup closes, and reopening the popup restores the current tab's results.
+- Click a filename to open the reader. Download the original, compress compatible oversized images, or export a Print Ready PDF. **Download All** starts an original-file download for each visible result.
+- The Settings gear contains the file filter, original filename preference, naming style and default A4 layout. The theme switch applies to the popup, reader and print preview controls.
+- For an image-only lecture, choose **View page images**, select and order the images, and choose **Combine images** to open the resulting PDF.
 
-## Installation
+## Print and export
 
-1. Open `chrome://extensions/` in Chrome.
-2. Enable **Developer mode**.
-3. Click **Load unpacked**.
-4. Select the folder containing `manifest.json`.
-5. Navigate to a SciAstra document/notes viewer.
-6. Open the extension and press **Scan Pages**.
+Open **Print Ready** to preview two or three slides per portrait A4 sheet. **Invert colours** starts on and gives dark slides white backgrounds with distinct ink colours. Enter a page range if you want to print a subset. **Save PDF** and **Print** use the rendered preview sheets. Print Ready is disabled for PDFs whose pages already use A4 or US Legal paper.
 
-If you already had an older unpacked copy installed, remove/replace it or use **Reload** after replacing the files.
+To try the viewer with your own file, open the popup from a regular Chrome tab and choose **Open local PDF**.
 
-## Notes
-
-The extension captures URLs for resources already made available to the browser. It does not bypass authentication, DRM, paywalls, or server-side access controls.
-
-Some authenticated resources may expire quickly because their URLs are signed. If a captured resource stops working, scan again to obtain a fresh URL.
-
-## Privacy
-
-Captured resource metadata is kept in Chrome session storage for the current tab. The extension does not send captured URLs to an external server.
-
-## Usage
-
-Use downloaded materials only where you have permission to do so. Respect SciAstra's terms and the copyright of the notes/content creators.
+PDF rendering, compression, OCR and ink conversion run locally. Compression preserves the existing text and vector content and reports the exact before-and-after file sizes. Chrome saves files in the **Prometheus Notes** downloads folder.

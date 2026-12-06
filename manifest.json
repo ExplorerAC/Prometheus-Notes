@@ -1,36 +1,32 @@
+
 {
   "manifest_version": 3,
-  "name": "SciAstra Notes Downloader",
-  "version": "2.0.0",
-  "description": "Capture and download SciAstra PDF and image note resources, including signed and extensionless viewer URLs.",
-  "permissions": [
-    "webRequest",
-    "downloads",
-    "activeTab",
-    "scripting",
-    "storage"
-  ],
-  "host_permissions": [
-    "*://app.sciastra.com/*",
-    "*://*.amazonaws.com/*",
-    "*://*.cloudfront.net/*",
-    "blob:*",
-    "<all_urls>"
-  ],
+  "name": "Prometheus Notes",
+  "short_name": "Prometheus Notes",
+  "version": "3.1.0",
+  "minimum_chrome_version": "120",
+  "description": "Read, download and prepare SciAstra lecture notes for printing.",
+  "permissions": ["webRequest", "downloads", "activeTab", "scripting", "storage", "offscreen"],
+  "host_permissions": ["<all_urls>"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self'"
+  },
   "icons": {
-    "16": "Downloader.png",
-    "48": "Downloader.png",
-    "128": "Downloader.png"
+    "16": "icons/prometheus.png",
+    "48": "icons/prometheus.png",
+    "128": "icons/prometheus.png"
   },
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "type": "module"
   },
   "action": {
+    "default_title": "Prometheus Notes",
     "default_popup": "popup/popup.html",
     "default_icon": {
-      "16": "Downloader.png",
-      "48": "Downloader.png",
-      "128": "Downloader.png"
+      "16": "icons/prometheus.png",
+      "48": "icons/prometheus.png",
+      "128": "icons/prometheus.png"
     }
   }
 }
